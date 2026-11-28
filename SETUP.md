@@ -188,7 +188,9 @@ anonix-gateway serve --port 8000
 
 ## 7. Scenario 4: Production HTTPS / TLS (3 Options)
 
-Anonix Gateway supports three TLS termination patterns. Pick the one that matches your infrastructure:
+On your own laptop (`http://localhost:8000` or `:9000`), plain HTTP is expected for local testing. To go live on **`https://mask.company.com`** in production:
+1. Point your domain name (`mask.company.com`) to your server's IP in DNS.
+2. Pick **one** TLS front door below so visitors get a real encrypted HTTPS padlock (`443`), which forwards traffic internally to Anonix Gateway (`8000`):
 
 | Pattern | Best For | Where TLS Terminates | Works With |
 | :--- | :--- | :--- | :--- |
@@ -235,6 +237,10 @@ anonix-gateway serve --port 8443 --ssl-certfile cert.pem --ssl-keyfile key.pem
 ```
 
 > **Docker Warning:** Do **not** set `ANONIX_SSL_CERTFILE`/`ANONIX_SSL_KEYFILE` inside `docker-compose.yml` or `docker-compose.byod.yml`. Their container healthcheck probes `http://localhost:8000/healthz` over plain HTTP, so switching Uvicorn to HTTPS inside the container will fail the healthcheck. Always use **Option A (Caddy)** or **Option B (External LB/Ingress)** for Docker deployments.
+
+### Enterprise Multi-Server & Control/Data Plane Split (Optional)
+* **Multiple Replicas (HA):** Run `/setup` **once** against your shared PostgreSQL DB, then start 2+ `anonix-gateway` containers/VMs with the **same `.env`** (`ANONIX_DATABASE_URL`, `ANONIX_REDIS_URL`, `ANONIX_MASTER_KEY`, `ANONIX_ADMIN_JWT_SECRET`) behind your Load Balancer.
+* **Isolating Admin Console from Public Internet:** On public API servers, set `ANONIX_CONTROL_PLANE_ENABLED=false` in `.env` (disables `/`, `/setup`, `/api/admin/*` $\rightarrow$ `404`). On your private/VPN admin server, keep `ANONIX_CONTROL_PLANE_ENABLED=true` (and optionally `ANONIX_DATA_PLANE_ENABLED=false`) pointing at the same PostgreSQL DB.
 
 ---
 
@@ -330,6 +336,8 @@ Once the gateway is running, open `http://localhost:8000` (or your configured po
 | `ANONIX_CORS_ORIGINS` | *(empty)* | Comma-separated allowed CORS origins. |
 | `ANONIX_SSL_CERTFILE` / `ANONIX_SSL_KEYFILE` | *(empty)* | PEM cert/key paths for native TLS. |
 | `ANONIX_DOMAIN` | `localhost` | Public domain for Caddy `--profile tls`. |
+| `ANONIX_CONTROL_PLANE_ENABLED` | `true` | Set `false` on public Data Plane replicas to disable `/`, `/setup`, and `/api/admin/*`. |
+| `ANONIX_DATA_PLANE_ENABLED` | `true` | Set `false` on private Admin Console replicas to disable `/v1/mask` and `/proxy/*`. |
 
 ---
 

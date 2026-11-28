@@ -97,3 +97,46 @@ def test_cli_keygen_and_serve_ssl_validation(
     monkeypatch.chdir(tmp_path)
     bad_ssl = runner.invoke(cli_app, ["serve", "--ssl-certfile", "cert.pem"])
     assert bad_ssl.exit_code != 0
+
+
+async def test_control_and_data_plane_toggle_flags(monkeypatch: pytest.MonkeyPatch) -> None:
+    import httpx
+
+    from anonix_gateway.config import get_settings
+    from anonix_gateway.main import create_app
+
+    try:
+        monkeypatch.setenv("ANONIX_CONTROL_PLANE_ENABLED", "false")
+        monkeypatch.setenv("ANONIX_DATA_PLANE_ENABLED", "true")
+        get_settings.cache_clear()
+        data_only = create_app()
+        data_paths = set(data_only.openapi()["paths"].keys())
+        assert "/healthz" in data_paths
+        assert "/v1/mask" in data_paths
+        assert "/api/setup/status" not in data_paths
+        assert "/api/admin/policies" not in data_paths
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=data_only), base_url="http://test"
+        ) as client:
+            assert (await client.get("/healthz")).status_code == 200
+            assert (await client.get("/api/setup/status")).status_code == 404
+            assert (await client.get("/")).status_code == 404
+
+        monkeypatch.setenv("ANONIX_CONTROL_PLANE_ENABLED", "true")
+        monkeypatch.setenv("ANONIX_DATA_PLANE_ENABLED", "false")
+        get_settings.cache_clear()
+        admin_only = create_app()
+        admin_paths = set(admin_only.openapi()["paths"].keys())
+        assert "/healthz" in admin_paths
+        assert "/api/setup/status" in admin_paths
+        assert "/api/admin/policies" in admin_paths
+        assert "/v1/mask" not in admin_paths
+        assert "/proxy/{full_path}" not in admin_paths
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=admin_only), base_url="http://test"
+        ) as client:
+            assert (await client.get("/healthz")).status_code == 200
+            # mask.router is not mounted, so POST hits GET-only SPA catch-all (405)
+            assert (await client.post("/v1/mask", json={"payload": {}})).status_code == 405
+    finally:
+        get_settings.cache_clear()

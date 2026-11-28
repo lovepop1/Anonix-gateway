@@ -35,7 +35,7 @@ def validate_cidrs(cidrs: list[str]) -> list[str]:
             ipaddress.ip_network(item, strict=False)
         except ValueError as exc:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail=f"Invalid CIDR or IP address '{item}': {exc}",
             ) from exc
         cleaned.append(item)
@@ -61,7 +61,7 @@ async def ensure_targets_exist(
         ).first()
         if up is None:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail="Selected upstream does not exist.",
             )
     if policy_id is not None:
@@ -75,7 +75,7 @@ async def ensure_targets_exist(
         ).first()
         if pol is None:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=422,
                 detail="Selected policy does not exist.",
             )
 

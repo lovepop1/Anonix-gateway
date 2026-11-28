@@ -77,23 +77,26 @@ def create_app() -> FastAPI:
         return response
 
     app.include_router(health.router)
-    app.include_router(setup.router)
-    app.include_router(admin.router)
-    app.include_router(mask.router)
-    app.include_router(proxy.router)
+    if settings.control_plane_enabled:
+        app.include_router(setup.router)
+        app.include_router(admin.router)
+    if settings.data_plane_enabled:
+        app.include_router(mask.router)
+        app.include_router(proxy.router)
 
-    static_dir = Path(__file__).parent / "static"
-    if static_dir.is_dir() and (static_dir / "index.html").is_file():
-        assets_dir = static_dir / "assets"
-        if assets_dir.is_dir():
-            app.mount("/assets", StaticFiles(directory=assets_dir), name="console-assets")
+    if settings.control_plane_enabled:
+        static_dir = Path(__file__).parent / "static"
+        if static_dir.is_dir() and (static_dir / "index.html").is_file():
+            assets_dir = static_dir / "assets"
+            if assets_dir.is_dir():
+                app.mount("/assets", StaticFiles(directory=assets_dir), name="console-assets")
 
-        @app.get("/{full_path:path}", include_in_schema=False)
-        async def serve_spa(full_path: str) -> FileResponse:
-            candidate = static_dir / full_path
-            if full_path and candidate.is_file():
-                return FileResponse(candidate)
-            return FileResponse(static_dir / "index.html")
+            @app.get("/{full_path:path}", include_in_schema=False)
+            async def serve_spa(full_path: str) -> FileResponse:
+                candidate = static_dir / full_path
+                if full_path and candidate.is_file():
+                    return FileResponse(candidate)
+                return FileResponse(static_dir / "index.html")
 
     return app
 

@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     admin_token_ttl_minutes: int = 480
     rate_limit_per_minute: int = 120
     max_payload_bytes: int = 10 * 1024 * 1024  # 10 MiB
+    control_plane_enabled: bool = True
+    data_plane_enabled: bool = True
 
     @property
     def resolved_database_url(self) -> str:
