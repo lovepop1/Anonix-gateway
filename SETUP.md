@@ -83,7 +83,7 @@ git clone https://github.com/lovepop1/Anonix-gateway.git
 cd Anonix-gateway
 cp .env.example .env
 
-# Start Postgres + Redis + Gateway
+# Start Postgres + Gateway (built-in in-memory rate limiting)
 docker compose up -d --build
 docker compose ps
 ```
@@ -104,10 +104,10 @@ docker compose ps
 *(Optional: If you don't have an internal API handy yet and want a mock `/students/{id}` backend to test `/proxy/*` against, add `--profile demo`: `docker compose --profile demo up -d --build`.)*
 
 ### Verify
-* `http://localhost:8000/healthz` (or `:9000/healthz`) $\rightarrow$ `{"status":"ok","version":"0.1.0"}`
+* `http://localhost:8000/healthz` (or `:9000/healthz`) $\rightarrow$ `{"status":"ok","version":"0.1.3"}`
 * `http://localhost:8000` (or `:9000`) $\rightarrow$ Opens the **First-Run Setup Wizard** (`/setup`).
 * Stop & keep data: `docker compose down`
-* Stop & wipe volumes (fresh reset): `docker compose down -v` *(add `--profile demo` if you started the optional demo)*
+* Stop & wipe volumes (fresh reset): `docker compose down -v` *(add `--profile demo` if you started the optional demo; Docker stores Postgres data in named volumes, so always run `down -v` before starting fresh in a new folder of the same name)*
 
 ---
 
@@ -188,9 +188,9 @@ anonix-gateway serve --port 8000
 
 ## 7. Scenario 4: Production HTTPS / TLS (3 Options)
 
-On your own laptop (`http://localhost:8000` or `:9000`), plain HTTP is expected for local testing. To go live on **`https://mask.company.com`** in production:
-1. Point your domain name (`mask.company.com`) to your server's IP in DNS.
-2. Pick **one** TLS front door below so visitors get a real encrypted HTTPS padlock (`443`), which forwards traffic internally to Anonix Gateway (`8000`):
+On your laptop (`http://localhost:8000` or `:9000`), plain HTTP is expected because there is no public domain name. To go live on **`https://mask.company.com`** in production:
+1. **DNS (address lookup):** Point your domain (e.g. `mask.company.com`) to your server's IP in DNS. *(DNS only maps the name to an IP — it does not encrypt traffic.)*
+2. **TLS Front Door (the `https://` padlock):** Pick **one** option below to encrypt traffic with a TLS certificate and forward requests to Anonix Gateway (`8000`):
 
 | Pattern | Best For | Where TLS Terminates | Works With |
 | :--- | :--- | :--- | :--- |
@@ -297,47 +297,50 @@ Once the gateway is running, open `http://localhost:8000` (or your configured po
    * Save and ensure a version is **Active**.
 3. **Configure Caller Authentication (`AUTH` and/or `KEYS` tabs):**
    * **API Keys (`KEYS` tab):** Create a key, assign groups (e.g. `research-team`), and copy the `axk_...` secret (shown once).
+     * *Allowed Policies:* Leave **all unchecked** to allow any policy granted by the key's `GroupMapping`s, or check specific policies to lock this key down to only those policies.
    * **OIDC/JWT (`AUTH` tab):** Add your Okta / Google / Entra ID / Keycloak issuer URL, optional audience, and `groups` claim name.
    * **Trusted-Proxy (`AUTH` tab):** Add allowed proxy CIDRs and a shared secret (`X-Anonix-Proxy-Secret`).
 4. **Create Group Mapping (`MAPPINGS` tab):**
-   * Map `external_group` (`research-team`) $\rightarrow$ `policy` (`student-policy`) + optional `policy_role` (`researcher`) + `priority` (`10`).
+   * Map `external_group` (`research-team`) $\rightarrow$ `policy` (`student-policy`) + optional `policy_role` (`researcher`) + `priority` (`10`; **higher number wins** if a caller belongs to multiple groups).
 5. **Register Upstream & Proxy Route (`UPSTREAMS` & `ROUTES` tabs):**
+   * *(Skip this step if you only need direct `POST /v1/mask` masking.)*
    * **Upstream:** Name `demo-api`, Base URL `http://demo-upstream:8080` (Docker) or `http://127.0.0.1:9080` (local), Outbound Auth `None` (or `bearer` / `api_key_header` / `basic` encrypted with `ANONIX_MASTER_KEY`).
    * **Proxy Route:** Prefix `/students`, Upstream `demo-api`, Policy `student-policy`.
      * **Strip prefix:** Leave **unchecked** if the upstream path includes the prefix (e.g. `demo-upstream` serves `/students/{id}`). Check **Strip prefix** if `/proxy/api/users` should hit upstream `/users`.
 6. **Send Traffic & Verify Audit Log (`AUDIT` tab):**
+   * `POST /v1/mask` with `X-API-Key: axk_...` — omit `"policy"` to auto-select the caller's highest-priority `GroupMapping`, or include `"policy"` / `X-Anonix-Policy` to target a specific mapped policy (`403` if unmapped).
    * `GET /proxy/students/101` with `X-API-Key: axk_...` $\rightarrow$ `200 OK` with role-masked JSON.
-   * `GET /proxy/students/101` without auth $\rightarrow$ `401 Unauthorized`.
+   * Unauthenticated requests $\rightarrow$ `401 Unauthorized`.
    * Check `AUDIT` tab $\rightarrow$ records caller, auth method, policy, role, status, latency with **zero PII**.
 
 ---
 
 ## 11. Complete Environment Variable Reference (`ANONIX_*`)
 
-| Variable | Default | Description |
+| Variable | Default | Where You Get It / Description |
 | :--- | :--- | :--- |
-| `ANONIX_ENV` | `development` | `development` (auto-generates secrets) or `production` (strict fail-closed). |
+| `ANONIX_ENV` | `development` | Set to `production` on real servers (enforces `ANONIX_MASTER_KEY` & `ANONIX_ADMIN_JWT_SECRET`). `development` auto-generates keys locally in `./data/.anonix_secrets.json`. |
 | `ANONIX_HOST` | `0.0.0.0` | ASGI bind host. |
 | `ANONIX_PORT` | `8000` | ASGI bind port. |
 | `ANONIX_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR`. |
-| `ANONIX_TENANCY_MODE` | `single_org` | `single_org` or `multi_tenant`. |
-| `ANONIX_DATABASE_URL` | *(SQLite in `data_dir`)* | Async DB URL (`postgresql+asyncpg://...` or `sqlite+aiosqlite:///...`). |
-| `ANONIX_REDIS_URL` | *(empty)* | Optional `redis://host:6379/0` for shared multi-replica rate limits. Omit for in-memory rate limiting. |
-| `ANONIX_MASTER_KEY` | *(auto in dev)* | Fernet key for encrypting upstream & OIDC secrets. |
-| `ANONIX_ADMIN_JWT_SECRET` | *(auto in dev)* | HS256 secret for admin console JWTs. |
+| `ANONIX_TENANCY_MODE` | `single_org` | `single_org` or `multi_tenant` (`X-Anonix-Tenant`). |
+| `ANONIX_DATABASE_URL` | *(SQLite in `data_dir`)* | **Bundled Docker:** Pre-set. **CLI:** Leave blank for SQLite. **BYOD:** `postgresql+asyncpg://user:pass@host:5432/db` from your DBA / RDS / Cloud SQL. |
+| `ANONIX_REDIS_URL` | *(empty)* | From your Redis server (`redis://host:6379/0`) only when running 2+ gateway servers for shared rate limits. Omit for built-in in-memory rate limiting. |
+| `ANONIX_MASTER_KEY` | *(auto in dev)* | **Run `anonix-gateway keygen` once.** Encrypts upstream/proxy secrets in DB and salts pseudonymization. |
+| `ANONIX_ADMIN_JWT_SECRET` | *(auto in dev)* | **Run `anonix-gateway keygen` once.** Signs/verifies Admin Console login tokens. |
 | `ANONIX_DATA_DIR` | `./data` | Local folder for SQLite DB and dev `.anonix_secrets.json`. |
-| `ANONIX_ALLOW_PRIVATE_UPSTREAMS` | `false` (`true` in Compose) | Allow private/VPC/loopback upstream IPs; metadata IPs stay blocked. |
-| `ANONIX_BOOTSTRAP_ADMIN_EMAIL` | *(empty)* | Headless initial `platform_admin` email. |
-| `ANONIX_BOOTSTRAP_ADMIN_PASSWORD` | *(empty)* | Headless initial `platform_admin` password. |
-| `ANONIX_BOOTSTRAP_ORG_NAME` | `Default Organization` | Initial organization name for headless bootstrap. |
+| `ANONIX_ALLOW_PRIVATE_UPSTREAMS` | `false` (`true` in Compose) | Set `true` if `/proxy/*` calls internal company APIs on private IPs (`10.x`, `192.168.x`, `127.0.0.1`); cloud metadata IPs stay blocked. |
+| `ANONIX_BOOTSTRAP_ADMIN_EMAIL` | *(empty)* | Optional email for unattended CLI/Docker setup (skips `/setup` UI). |
+| `ANONIX_BOOTSTRAP_ADMIN_PASSWORD` | *(empty)* | Optional password (`min 8 chars`) for unattended setup. |
+| `ANONIX_BOOTSTRAP_ORG_NAME` | `Default Organization` | Initial organization name for unattended setup. |
 | `ANONIX_ADMIN_TOKEN_TTL_MINUTES` | `480` | Admin session JWT lifetime in minutes. |
 | `ANONIX_RATE_LIMIT_PER_MINUTE` | `120` | Data-plane per-caller request limit per minute. |
 | `ANONIX_MAX_PAYLOAD_BYTES` | `10485760` | Max request/response payload size (10 MiB). |
-| `ANONIX_CORS_ORIGINS` | *(empty)* | Comma-separated allowed CORS origins. |
-| `ANONIX_SSL_CERTFILE` / `ANONIX_SSL_KEYFILE` | *(empty)* | PEM cert/key paths for native TLS. |
-| `ANONIX_DOMAIN` | `localhost` | Public domain for Caddy `--profile tls`. |
-| `ANONIX_CONTROL_PLANE_ENABLED` | `true` | Set `false` on public Data Plane replicas to disable `/`, `/setup`, and `/api/admin/*`. |
-| `ANONIX_DATA_PLANE_ENABLED` | `true` | Set `false` on private Admin Console replicas to disable `/v1/mask` and `/proxy/*`. |
+| `ANONIX_CORS_ORIGINS` | *(empty)* | Comma-separated allowed CORS origins (for separate frontend dev). |
+| `ANONIX_SSL_CERTFILE` / `ANONIX_SSL_KEYFILE` | *(empty)* | PEM cert/key paths from your IT team/`certbot` for direct native TLS (CLI only). |
+| `ANONIX_DOMAIN` | `localhost` | Your DNS domain (e.g. `mask.company.com`) for Caddy `--profile tls`. |
+| `ANONIX_CONTROL_PLANE_ENABLED` | `true` | Set `false` on public Data Plane servers to disable `/`, `/setup`, and `/api/admin/*`. |
+| `ANONIX_DATA_PLANE_ENABLED` | `true` | Set `false` on private Admin Console servers to disable `/v1/mask` and `/proxy/*`. |
 
 ---
 
