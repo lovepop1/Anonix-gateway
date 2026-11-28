@@ -29,7 +29,11 @@ All settings can be passed as environment variables or placed in a `.env` file:
 | `ANONIX_MAX_PAYLOAD_BYTES` | `10485760` | Maximum inbound/upstream payload size in bytes (10 MiB). |
 | `ANONIX_CORS_ORIGINS` | *(empty)* | Comma-separated CORS origins (e.g. `http://localhost:5173` during frontend dev). |
 | `ANONIX_SSL_CERTFILE` / `ANONIX_SSL_KEYFILE` | *(empty)* | Paths to PEM certificate and private key for direct native HTTPS without a reverse proxy. |
-| `ANONIX_DOMAIN` | `localhost` | Domain used by Caddy (`--profile tls`) for automatic Let's Encrypt HTTPS. |
+| `ANONIX_DOMAIN` | `localhost` | Public DNS domain for Caddy `--profile tls`. |
+| `ANONIX_CONTROL_PLANE_ENABLED` | `true` | Set `false` on public Data Plane replicas to disable `/`, `/setup`, and `/api/admin/*`. |
+| `ANONIX_DATA_PLANE_ENABLED` | `true` | Set `false` on private Admin Console replicas to disable `/v1/mask` and `/proxy/*`. |
+
+See [SETUP.md](../SETUP.md#6-topology-3-enterprise-byod-high-availability-ha--plane-isolation) for complete HA multi-replica and Control/Data Plane isolation walkthroughs.
 
 ---
 

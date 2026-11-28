@@ -51,6 +51,7 @@ Anonix Gateway separates **administration (Control Plane)** from **runtime maski
 ## 3. Three Security Planes
 
 ### Plane 1: Control Plane (`/api/setup/*`, `/api/admin/*`, Web Console)
+*Can be disabled on public Data Plane replicas via `ANONIX_CONTROL_PLANE_ENABLED=false` (returning `404` for `/`, `/setup`, and `/api/admin/*`).*
 * **Authentication:** Local `AdminUser` accounts hashed with **Argon2id**, issuing **HS256** session JWTs signed with `ANONIX_ADMIN_JWT_SECRET` (default TTL: `480` minutes via `ANONIX_ADMIN_TOKEN_TTL_MINUTES`).
 * **RBAC Roles:**
   * `platform_admin`: Full access (Admin Users, Auth Providers, Group Mappings, API Keys, Upstreams, Proxy Routes, Policies, Audit Logs). Self-lockout and last-admin deletion protections are enforced.
@@ -58,6 +59,7 @@ Anonix Gateway separates **administration (Control Plane)** from **runtime maski
   * `auditor`: Read-only access to Policies and Zero-PII `AuditEvent` logs.
 
 ### Plane 2: Data Plane — Inbound (`/proxy/{prefix}/*` and `POST /v1/mask`)
+*Can be disabled on private Admin Console replicas via `ANONIX_DATA_PLANE_ENABLED=false`.*
 1. **Caller Authentication (`authenticate_caller`):** Evaluates configured `AuthProvider`s (OIDC/JWT with JWKS caching, Trusted-Proxy headers with CIDR allowlist + constant-time shared secret check) and `ApiKey`s (`axk_...` verified via cryptographic hash).
 2. **Group $\rightarrow$ Policy + Role Resolution:**
    * Every `GroupMapping` binds `(external_group) -> (policy_id, optional policy_role, priority)`.

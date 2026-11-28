@@ -22,7 +22,7 @@ Organizations can enable **any 1, 2, or all 3** modes simultaneously in the **AU
 1. In **KEYS → Create API Key**, specify:
    * **Key Name**
    * **Assigned Groups** (comma-separated, matched against `Group Mappings`)
-   * **Allowed Policies** *(optional; restricts which policies this key can invoke)*
+   * **Allowed Policies** *(optional; leave all unchecked to allow any policy granted by the key's `GroupMapping`s, or check specific policies to restrict the key further)*
    * **Expiration Date** *(optional)*
 2. Copy the generated `axk_...` key (shown once).
 3. Callers send `X-API-Key: axk_...` (or `Authorization: Bearer axk_...`).
@@ -45,5 +45,6 @@ Use this when your existing edge gateway already authenticates users and sits in
 * Every `GroupMapping` binds `(external_group) -> (policy_id, optional policy_role, priority)`.
 * **Required Policy:** Every group mapping must reference a `MaskingPolicy`.
 * **Optional Role:** If `policy_role` is specified, `anonix` applies rules for that role; if left blank, `anonix` applies the policy's unscoped/default rules.
-* **Priority:** When a caller belongs to multiple mapped groups, the mapping with the highest `priority` integer wins.
+* **Priority:** When a caller belongs to multiple mapped groups, the mapping with the **highest `priority` integer** wins (`priority DESC`).
+* **Nonexistent / Unlisted Role:** If `policy_role` is omitted or does not appear in a policy's role list, unscoped rules still execute and subtree `scopes` fall back to their `default:` strategy.
 * **Fail-Closed:** Callers with no matching `GroupMapping`—or mapped only to a different policy than the target route/request—receive `403 Forbidden`.
