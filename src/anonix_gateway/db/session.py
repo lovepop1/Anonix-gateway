@@ -55,15 +55,15 @@ async def get_session() -> AsyncIterator[AsyncSession]:
         yield session
 
 
-_SCHEMA_INIT_LOCK_ID = 726491823
-
-
 async def init_db_schema() -> None:
     """Create tables if they do not exist (serialized across PostgreSQL replicas)."""
     engine = get_engine()
     async with engine.begin() as conn:
+        # Serialize DDL across replicas booting simultaneously against an empty Postgres DB.
         if conn.dialect.name == "postgresql":
-            await conn.execute(text(f"SELECT pg_advisory_xact_lock({_SCHEMA_INIT_LOCK_ID})"))
+            await conn.execute(
+                text("SELECT pg_advisory_xact_lock(hashtext('anonix_gateway_schema_init'))")
+            )
         await conn.run_sync(Base.metadata.create_all)
 
 

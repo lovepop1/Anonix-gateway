@@ -140,3 +140,36 @@ async def test_control_and_data_plane_toggle_flags(monkeypatch: pytest.MonkeyPat
             assert (await client.post("/v1/mask", json={"payload": {}})).status_code in (404, 405)
     finally:
         get_settings.cache_clear()
+
+
+async def test_init_db_schema_uses_pg_advisory_lock_for_postgres(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from unittest.mock import AsyncMock, MagicMock
+
+    from anonix_gateway.db import session as db_session
+
+    executed_sql: list[str] = []
+    mock_conn = MagicMock()
+    mock_conn.dialect.name = "postgresql"
+
+    async def _fake_execute(stmt: object) -> None:
+        executed_sql.append(str(stmt))
+
+    mock_conn.execute = AsyncMock(side_effect=_fake_execute)
+    mock_conn.run_sync = AsyncMock()
+
+    mock_cm = MagicMock()
+    mock_cm.__aenter__ = AsyncMock(return_value=mock_conn)
+    mock_cm.__aexit__ = AsyncMock(return_value=None)
+
+    mock_engine = MagicMock()
+    mock_engine.begin.return_value = mock_cm
+
+    monkeypatch.setattr(db_session, "get_engine", lambda: mock_engine)
+    await db_session.init_db_schema()
+
+    assert any(
+        "pg_advisory_xact_lock(hashtext('anonix_gateway_schema_init'))" in s for s in executed_sql
+    )
+    mock_conn.run_sync.assert_awaited_once()
