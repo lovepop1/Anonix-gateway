@@ -1,0 +1,10 @@
+# Reference Caddyfile for split Admin Console and Public Data Plane domains.
+# Replace `tls internal` with automatic Let's Encrypt by removing `tls internal`
+# when using real public DNS domains on ports 80/443.
+{$ANONIX_ADMIN_DOMAIN:admin.localhost} {
+    reverse_proxy gateway-admin:8000
+}
+
+{$ANONIX_API_DOMAIN:api.localhost} {
+    reverse_proxy gateway-api:8000
+}

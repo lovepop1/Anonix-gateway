@@ -1,0 +1,94 @@
+# Reference enterprise split-plane deployment (separate Admin Console and Public Data Plane).
+# Usage from repository root:
+#   docker compose -f examples/docker-compose.split.yml up -d --build
+#
+# Required in .env (generate keys with `anonix-gateway keygen`):
+#   ANONIX_ENV=production
+#   ANONIX_MASTER_KEY=...
+#   ANONIX_ADMIN_JWT_SECRET=...
+#   ANONIX_ADMIN_DOMAIN=admin.company.internal
+#   ANONIX_API_DOMAIN=api.company.com
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-anonix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-anonix_prod_password}
+      POSTGRES_DB: ${POSTGRES_DB:-anonix}
+    volumes:
+      - anonix_split_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-anonix} -d ${POSTGRES_DB:-anonix}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  gateway-admin:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ANONIX_ENV: ${ANONIX_ENV:-production}
+      ANONIX_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-anonix}:${POSTGRES_PASSWORD:-anonix_prod_password}@postgres:5432/${POSTGRES_DB:-anonix}
+      ANONIX_MASTER_KEY: ${ANONIX_MASTER_KEY:?Set ANONIX_MASTER_KEY}
+      ANONIX_ADMIN_JWT_SECRET: ${ANONIX_ADMIN_JWT_SECRET:?Set ANONIX_ADMIN_JWT_SECRET}
+      ANONIX_ALLOW_PRIVATE_UPSTREAMS: ${ANONIX_ALLOW_PRIVATE_UPSTREAMS:-true}
+      ANONIX_CONTROL_PLANE_ENABLED: "true"
+      ANONIX_DATA_PLANE_ENABLED: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway-api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      ANONIX_ENV: ${ANONIX_ENV:-production}
+      ANONIX_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-anonix}:${POSTGRES_PASSWORD:-anonix_prod_password}@postgres:5432/${POSTGRES_DB:-anonix}
+      ANONIX_REDIS_URL: redis://redis:6379/0
+      ANONIX_MASTER_KEY: ${ANONIX_MASTER_KEY:?Set ANONIX_MASTER_KEY}
+      ANONIX_ADMIN_JWT_SECRET: ${ANONIX_ADMIN_JWT_SECRET:?Set ANONIX_ADMIN_JWT_SECRET}
+      ANONIX_ALLOW_PRIVATE_UPSTREAMS: ${ANONIX_ALLOW_PRIVATE_UPSTREAMS:-true}
+      ANONIX_CONTROL_PLANE_ENABLED: "false"
+      ANONIX_DATA_PLANE_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      ANONIX_ADMIN_DOMAIN: ${ANONIX_ADMIN_DOMAIN:-admin.localhost}
+      ANONIX_API_DOMAIN: ${ANONIX_API_DOMAIN:-api.localhost}
+    volumes:
+      - ./Caddyfile.split:/etc/caddy/Caddyfile:ro
+      - anonix_split_caddy_data:/data
+      - anonix_split_caddy_config:/config
+    depends_on:
+      - gateway-admin
+      - gateway-api
+
+volumes:
+  anonix_split_pg_data:
+  anonix_split_caddy_data:
+  anonix_split_caddy_config:

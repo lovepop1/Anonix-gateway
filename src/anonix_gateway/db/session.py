@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -54,10 +55,15 @@ async def get_session() -> AsyncIterator[AsyncSession]:
         yield session
 
 
+_SCHEMA_INIT_LOCK_ID = 726491823
+
+
 async def init_db_schema() -> None:
-    """Create tables if they do not exist (for local/dev/test convenience)."""
+    """Create tables if they do not exist (serialized across PostgreSQL replicas)."""
     engine = get_engine()
     async with engine.begin() as conn:
+        if conn.dialect.name == "postgresql":
+            await conn.execute(text(f"SELECT pg_advisory_xact_lock({_SCHEMA_INIT_LOCK_ID})"))
         await conn.run_sync(Base.metadata.create_all)
 
 

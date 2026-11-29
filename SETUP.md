@@ -228,6 +228,8 @@ To ensure the Admin Console (`/`, `/setup`, `/api/admin/*`) is **never** reachab
    ```
    Admins sign in at `https://admin.company.internal` to manage policies (including Live Playground), API keys, and audit logs; the public Data Plane replicas immediately read those active policies and keys from PostgreSQL.
 
+*(For a ready-to-run single-host reference Compose + Caddy configuration of this split topology, see [`examples/docker-compose.split.yml`](examples/docker-compose.split.yml) and [`examples/Caddyfile.split`](examples/Caddyfile.split).)*
+
 *(For controlled multi-replica CI/CD schema upgrades, run `alembic upgrade head` once before rolling out new replica containers.)*
 
 ---
