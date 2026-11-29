@@ -136,7 +136,7 @@ async def test_control_and_data_plane_toggle_flags(monkeypatch: pytest.MonkeyPat
             transport=httpx.ASGITransport(app=admin_only), base_url="http://test"
         ) as client:
             assert (await client.get("/healthz")).status_code == 200
-            # mask.router is not mounted, so POST hits GET-only SPA catch-all (405)
-            assert (await client.post("/v1/mask", json={"payload": {}})).status_code == 405
+            # mask.router is not mounted: 404 without static SPA, or 405 via GET-only SPA catch-all
+            assert (await client.post("/v1/mask", json={"payload": {}})).status_code in (404, 405)
     finally:
         get_settings.cache_clear()
