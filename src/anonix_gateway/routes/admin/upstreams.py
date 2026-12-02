@@ -147,7 +147,11 @@ async def update_upstream(
     return UpstreamRefOut(id=upstream.id, name=upstream.name, base_url=upstream.base_url)
 
 
-@router.delete("/upstreams/{upstream_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/upstreams/{upstream_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
 async def delete_upstream(
     upstream_id: str,
     admin: AdminContext = Depends(require_admin_roles("platform_admin")),

@@ -125,7 +125,11 @@ async def update_admin_user(
     return AdminUserRefOut(id=user.id, email=user.email, role=user.role, is_active=user.is_active)
 
 
-@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/users/{user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
 async def delete_admin_user(
     user_id: str,
     admin: AdminContext = Depends(require_admin_roles("platform_admin")),

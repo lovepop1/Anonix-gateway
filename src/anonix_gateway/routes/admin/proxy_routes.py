@@ -155,7 +155,11 @@ async def update_route(
     return ProxyRouteRefOut(id=route.id, name=route.name, route_prefix=route.route_prefix)
 
 
-@router.delete("/routes/{route_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/routes/{route_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
 async def delete_route(
     route_id: str,
     admin: AdminContext = Depends(require_admin_roles("platform_admin")),

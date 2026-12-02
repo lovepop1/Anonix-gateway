@@ -137,7 +137,11 @@ async def update_api_key(
     )
 
 
-@router.delete("/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/api-keys/{key_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
 async def delete_api_key(
     key_id: str,
     admin: AdminContext = Depends(require_admin_roles("platform_admin")),

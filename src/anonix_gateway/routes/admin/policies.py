@@ -196,7 +196,11 @@ async def activate_policy_version(
     return PolicyActivateOut(policy_id=policy.id, active_version=version_number)
 
 
-@router.delete("/policies/{policy_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/policies/{policy_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
 async def delete_policy(
     policy_id: str,
     admin: AdminContext = Depends(require_admin_roles("platform_admin", "policy_author")),

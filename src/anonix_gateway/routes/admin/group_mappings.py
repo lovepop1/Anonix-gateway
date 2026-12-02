@@ -123,7 +123,11 @@ async def update_group_mapping(
     )
 
 
-@router.delete("/group-mappings/{mapping_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/group-mappings/{mapping_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
+)
 async def delete_group_mapping(
     mapping_id: str,
     admin: AdminContext = Depends(require_admin_roles("platform_admin")),
