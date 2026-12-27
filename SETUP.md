@@ -81,7 +81,7 @@ Anonix Gateway sits in front of your applications and internal APIs and masks se
 
 ## 4. Topology 1: Local Laptop Evaluation (Docker Compose)
 
-Running `docker compose up -d` starts **2 core containers** (`postgres` + `gateway`) with built-in in-memory rate limiting. It does **not** start Redis or the mock demo upstream unless explicitly requested.
+Running `docker compose up -d` starts **2 core containers** (`postgres` + `gateway`) with built-in in-memory rate limiting. It does **not** start Redis or Caddy unless explicitly requested.
 
 ### Linux / macOS
 ```bash
@@ -94,7 +94,7 @@ docker compose ps
 ```
 
 ### Windows (PowerShell)
-> **Windows Port Note:** Hyper-V / WinNAT frequently reserves ports `8000` and `8080`. Override `ANONIX_PORT` (and `ANONIX_DEMO_PORT` if using `--profile demo`) before starting:
+> **Windows Port Note:** Hyper-V / WinNAT frequently reserves port `8000`. Override `ANONIX_PORT` before starting:
 ```powershell
 git clone https://github.com/lovepop1/Anonix-gateway.git
 cd Anonix-gateway
@@ -105,21 +105,17 @@ docker compose up -d --build
 docker compose ps
 ```
 
-### Optional Add-Ons
-* **Include Mock Demo Backend (`/students/{id}` for testing `/proxy/*`):**
-  ```bash
-  docker compose --profile demo up -d --build
-  ```
-* **Include Bundled Redis (to test Redis rate limiting locally):**
-  ```bash
-  docker compose -f docker-compose.yml -f docker-compose.redis.yml up -d --build
-  ```
+### Optional Add-On: Bundled Redis
+To test Redis-backed rate limiting locally:
+```bash
+docker compose -f docker-compose.yml -f docker-compose.redis.yml up -d --build
+```
 
 ### Verify & Reset
 * Liveness / readiness: `http://localhost:8000/healthz` (or `:9000/healthz`) and `/readyz`.
 * Admin Console & `/setup` wizard: `http://localhost:8000` (or `:9000`).
 * **Stop and keep database:** `docker compose down`
-* **Stop and wipe database completely:** `docker compose down -v` *(add `--profile demo` if you started the demo; Docker persists Postgres in named volumes even if you delete the project folder, so always run `down -v` before starting fresh)*.
+* **Stop and wipe database completely:** `docker compose down -v` *(Docker persists Postgres in named volumes even if you delete the project folder, so always run `down -v` before starting fresh)*.
 
 ---
 
@@ -228,7 +224,7 @@ To ensure the Admin Console (`/`, `/setup`, `/api/admin/*`) is **never** reachab
    ```
    Admins sign in at `https://admin.company.internal` to manage policies (including Live Playground), API keys, and audit logs; the public Data Plane replicas immediately read those active policies and keys from PostgreSQL.
 
-*(For a ready-to-run single-host reference Compose + Caddy configuration of this split topology, see [`examples/docker-compose.split.yml`](examples/docker-compose.split.yml) and [`examples/Caddyfile.split`](examples/Caddyfile.split).)*
+*(For a ready-to-run single-host reference Compose + Caddy configuration of this split topology, see [`examples/deploy/docker-compose.split.yml`](examples/deploy/docker-compose.split.yml) and [`examples/deploy/Caddyfile.split`](examples/deploy/Caddyfile.split).)*
 
 *(For controlled multi-replica CI/CD schema upgrades, run `alembic upgrade head` once before rolling out new replica containers.)*
 
@@ -325,12 +321,12 @@ ruff check src tests && ruff format --check src tests && mypy src && pytest -v
 4. **Configure Caller Authentication (`AUTH` and/or `KEYS` tabs):**
    * **API Keys (`KEYS` tab):** Create a key, assign comma-separated groups, and copy the `axk_...` secret (shown once). Leave **Allowed Policies** unchecked to allow any policy granted by the key's `GroupMapping`s, or check specific policies to restrict the key further.
    * **OIDC / JWT (`AUTH` tab):** Add your Okta, Google, Microsoft Entra ID, Keycloak, or Auth0 issuer URL, optional audience, and `groups` claim.
-   * **Trusted-Proxy (`AUTH` tab):** Behind NGINX/Kong/ALB, configure allowed proxy CIDRs and shared secret (`X-Anonix-Proxy-Secret`); see [`examples/nginx-trusted-proxy.conf`](examples/nginx-trusted-proxy.conf).
+   * **Trusted-Proxy (`AUTH` tab):** Behind NGINX/Kong/ALB, configure allowed proxy CIDRs and shared secret (`X-Anonix-Proxy-Secret`); see [`examples/deploy/nginx-trusted-proxy.conf`](examples/deploy/nginx-trusted-proxy.conf).
 5. **Create Group Mappings (`MAPPINGS` tab):**
    * Map `external_group` $\rightarrow$ `policy` + optional `policy_role` (leave blank for unscoped/default rules) + `priority` (**higher integer wins** if a caller belongs to multiple mapped groups).
    * Deleting a policy cascades to its `GroupMapping`s (callers then fail closed with `403`), unless a `ProxyRoute` still references that policy (`RESTRICT`).
 6. **Register Upstreams & Proxy Routes (`UPSTREAMS` & `ROUTES` tabs — skip if using `/v1/mask` only):**
-   * **Upstream:** Set Base URL (e.g. `http://demo-upstream:8080` or `https://internal-api.company.internal`) and optional encrypted outbound auth (`bearer`, `api_key_header`, `basic`).
+   * **Upstream:** Set Base URL (e.g. `https://internal-api.company.internal` or `http://10.0.1.20:8080`) and optional encrypted outbound auth (`bearer`, `api_key_header`, `basic`).
    * **Proxy Route:** Set prefix (served at `/proxy{prefix}/*`), upstream, policy, `allowed_methods`, `blocked_subpaths`, `on_unstructured` (`fail_closed` recommended), and **Strip prefix** (uncheck if the upstream expects the prefix path; check if `/proxy/api/users` should hit upstream `/users`).
 7. **Call the Data Plane & Inspect `AUDIT`:**
    * **`POST /v1/mask`:** Send JSON (`{"format":"json","payload":{...}}` or raw body) or XML/YAML/CSV (`Content-Type` + optional `X-Anonix-Format`). Omit `"policy"` / `X-Anonix-Policy` to auto-select the caller's highest-priority `GroupMapping` policy, or specify one explicitly (`403` if unmapped).
@@ -382,7 +378,7 @@ ruff check src tests && ruff format --check src tests && mypy src && pytest -v
 
 | Symptom | Cause | Resolution |
 | :--- | :--- | :--- |
-| Windows port bind error on `8000` / `8080` | Hyper-V / WinNAT port reservation | Set `$env:ANONIX_PORT="9000"` (and `$env:ANONIX_DEMO_PORT="9080"`) before `docker compose up`. |
+| Windows port bind error on `8000` | Hyper-V / WinNAT port reservation | Set `$env:ANONIX_PORT="9000"` before `docker compose up`. |
 | Old policies/users appear after deleting folder | Docker Compose kept the named `anonix_pg_data` volume | Run `docker compose down -v` inside the folder before starting fresh. |
 | Gateway exits immediately in `production` | Missing `ANONIX_MASTER_KEY` or `ANONIX_ADMIN_JWT_SECRET` | Run `anonix-gateway keygen` and add both to `.env` or secret manager. |
 | `400 Unexpected UTF-8 BOM` (Windows PowerShell) | `Set-Content -Encoding utf8` in PS 5.1 writes a BOM | Write JSON files without BOM (`[System.Text.UTF8Encoding]::new($false)`). |

@@ -1,0 +1,35 @@
+version: '1.0'
+name: gdpr-customer-policy
+description: Role-based masking for customer profile records (JSON) aligned with GDPR data minimization.
+format: json
+unmatched_fields: preserve
+on_error: raise
+rules:
+  - id: pseudonymize-customer-id
+    selector: '$.customer_id'
+    technique: pseudonymize
+    params:
+      consistent: true
+      prefix: 'CUST_'
+      token_length: 16
+    roles: [analytics]
+
+  - id: mask-email-support-and-analytics
+    selector: '$.email'
+    technique: mask_pattern
+    params:
+      pattern: '{first1}***@{domain}'
+    roles: [support, analytics]
+
+  - id: format-preserve-phone
+    selector: '$.phone'
+    technique: format_preserve
+    params:
+      deterministic: true
+      preserve_suffix: 4
+    roles: [support, analytics]
+
+  - id: suppress-home-address-analytics
+    selector: '$.address'
+    technique: suppress
+    roles: [analytics]

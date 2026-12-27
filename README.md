@@ -74,7 +74,6 @@ docker compose up -d
 ```
 * **Add Bundled Redis (multi-replica rate limiting):** `docker compose -f docker-compose.yml -f docker-compose.redis.yml up -d`
 * **Automatic HTTPS (Caddy):** `ANONIX_DOMAIN=mask.example.com docker compose --profile tls up -d`
-* **With Mock Demo Upstream:** `docker compose --profile demo up -d`
 
 ### 3. Enterprise BYOD (Bring Your Own Postgres / Optional Redis)
 ```bash
@@ -102,8 +101,8 @@ anonix-gateway/
 │   └── security/        # Argon2id, Fernet encryption, HS256 admin JWTs
 ├── console/             # Modular React 18 + TypeScript + Vite Admin Console
 ├── alembic/             # Database schema migrations
-├── examples/            # Sample policies & NGINX Trusted-Proxy config
-├── docs/                # Architecture, Deployment, Auth, API & Demo guides
+├── examples/            # Reference deploy configs (deploy/) & policy templates (policies/)
+├── docs/                # Architecture, Policies, Auth & API guides
 └── tests/               # Unit & integration test suites
 ```
 
@@ -113,12 +112,10 @@ anonix-gateway/
 
 * [**Complete Setup & Operations Guide (`SETUP.md`)**](SETUP.md) — Step-by-step zero-to-production guide for Bundled Docker, Enterprise BYOD, PyPI CLI, TLS, Multi-Tenant, and Troubleshooting
 * [**Architecture & Security Model**](docs/architecture.md) — Request lifecycle, 3 security planes, RBAC, SSRF guard, and fail-closed guarantees
-* [**Deployment & BYOD Quick Reference**](docs/deployment.md) — Condensed deployment checklist
 * [**Policy Authoring & `anonix` Reference**](docs/policies.md) — `MaskingPolicy` schema, JSONPath/XPath selectors, all 10 built-in techniques, roles, and versioning
 * [**Authentication & Authorization Guide**](docs/authentication.md) — OIDC/JWT, API Keys, Trusted-Proxy headers, and Group Mappings
-* [**API Reference**](docs/api-reference.md) — Data Plane (`/v1/mask`, `/proxy/*`) and Control Plane (`/api/admin/*`) endpoints
-* [**5-Minute Live Demo Guide**](docs/demo-guide.md) — End-to-end walkthrough with mock upstream
-* [**Sample Policies & NGINX Config**](examples/)
+* [**API Reference**](docs/api-reference.md) — Data Plane (`/v1/mask`, `/proxy/*`) and Control Plane (`/api/admin/*`) endpoints, headers, and `curl` examples
+* [**Reference Deployments & Policy Templates**](examples/README.md) — Split-plane Compose/Caddy, NGINX Trusted-Proxy, `systemd` unit, and HIPAA/FERPA/GDPR/PCI policies
 
 ---
 

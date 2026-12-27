@@ -1,0 +1,35 @@
+version: '1.0'
+name: pci-financial-policy
+description: Role-based masking for payment and banking records (JSON) aligned with PCI-DSS.
+format: json
+unmatched_fields: preserve
+on_error: raise
+rules:
+  - id: format-preserve-card-number
+    selector: '$.card_number'
+    technique: format_preserve
+    params:
+      deterministic: false
+      preserve_suffix: 4
+    roles: [analyst, auditor]
+
+  - id: suppress-cvv-always
+    selector: '$.cvv'
+    technique: suppress
+
+  - id: pseudonymize-iban
+    selector: '$.iban'
+    technique: pseudonymize
+    params:
+      consistent: true
+      prefix: 'ACCT_'
+      token_length: 16
+    roles: [analyst]
+
+  - id: noise-transaction-amount
+    selector: '$.amount'
+    technique: noise
+    params:
+      percentage: 5.0
+      precision: 2
+    roles: [analyst]

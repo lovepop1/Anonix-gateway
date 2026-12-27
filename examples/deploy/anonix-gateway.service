@@ -1,0 +1,21 @@
+# Example systemd unit for running Anonix Gateway on a Linux VM without Docker.
+# Install to /etc/systemd/system/anonix-gateway.service, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now anonix-gateway
+[Unit]
+Description=Anonix Data Masking Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=anonix
+Group=anonix
+WorkingDirectory=/opt/anonix
+EnvironmentFile=/opt/anonix/.env
+ExecStart=/opt/anonix/.venv/bin/anonix-gateway serve --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

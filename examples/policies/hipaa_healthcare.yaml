@@ -1,0 +1,40 @@
+version: '1.0'
+name: hipaa-healthcare-policy
+description: Role-based masking for healthcare patient records (JSON) aligned with HIPAA Safe Harbor.
+format: json
+unmatched_fields: preserve
+on_error: raise
+rules:
+  - id: suppress-ssn-all-external
+    selector: '$.ssn'
+    technique: suppress
+    roles: [researcher, billing]
+
+  - id: pseudonymize-patient-id
+    selector: '$.patient_id'
+    technique: pseudonymize
+    params:
+      consistent: true
+      prefix: 'PAT_'
+      token_length: 16
+    roles: [researcher]
+
+  - id: mask-email-researcher
+    selector: '$.email'
+    technique: mask_pattern
+    params:
+      pattern: '{first1}***@{domain}'
+    roles: [researcher]
+
+  - id: generalize-age-researcher
+    selector: '$.age'
+    technique: generalize
+    params:
+      hierarchy: age
+      level: 1
+    roles: [researcher]
+
+  - id: suppress-diagnosis-billing
+    selector: '$.diagnosis'
+    technique: suppress
+    roles: [billing]

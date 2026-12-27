@@ -1,0 +1,32 @@
+version: '1.0'
+name: ferpa-education-policy
+description: Role-based masking for student education records (JSON) aligned with FERPA.
+format: json
+unmatched_fields: preserve
+on_error: raise
+rules:
+  - id: suppress-ssn-researcher
+    selector: '$.ssn'
+    technique: suppress
+    roles: [researcher]
+
+  - id: mask-email-researcher
+    selector: '$.email'
+    technique: mask_pattern
+    params:
+      pattern: '{first1}***@{domain}'
+    roles: [researcher]
+
+  - id: pseudonymize-student-id-researcher
+    selector: '$.student_id'
+    technique: pseudonymize
+    params:
+      consistent: true
+      prefix: 'STU_'
+      token_length: 16
+    roles: [researcher]
+
+  - id: suppress-fee-balance-advisor
+    selector: '$.fee_balance'
+    technique: suppress
+    roles: [advisor]

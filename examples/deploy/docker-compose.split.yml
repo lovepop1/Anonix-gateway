@@ -1,6 +1,6 @@
 # Reference enterprise split-plane deployment (separate Admin Console and Public Data Plane).
 # Usage from repository root:
-#   docker compose -f examples/docker-compose.split.yml up -d --build
+#   docker compose -f examples/deploy/docker-compose.split.yml up -d --build
 #
 # Required in .env (generate keys with `anonix-gateway keygen`):
 #   ANONIX_ENV=production
@@ -35,7 +35,7 @@ services:
 
   gateway-admin:
     build:
-      context: ..
+      context: ../..
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
@@ -52,7 +52,7 @@ services:
 
   gateway-api:
     build:
-      context: ..
+      context: ../..
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
