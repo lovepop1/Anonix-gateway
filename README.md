@@ -9,7 +9,7 @@
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](https://www.python.org/downloads/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-green.svg)](LICENSE)
 
-Powered by [`anonix`](https://pypi.org/project/anonix/) · [Complete Setup Guide](SETUP.md) · [Architecture](docs/architecture.md) · [Policy & `anonix` Guide](docs/policies.md) · [Auth Guide](docs/authentication.md) · [API Reference](docs/api-reference.md)
+Powered by [`anonix`](https://pypi.org/project/anonix/) · [Demo Videos](demo_videos/README.md) · [Complete Setup Guide](SETUP.md) · [Architecture](docs/architecture.md) · [Policy & `anonix` Guide](docs/policies.md) · [Auth Guide](docs/authentication.md) · [API Reference](docs/api-reference.md)
 
 </div>
 
@@ -102,14 +102,16 @@ anonix-gateway/
 ├── console/             # Modular React 18 + TypeScript + Vite Admin Console
 ├── alembic/             # Database schema migrations
 ├── examples/            # Reference deploy configs (deploy/) & policy templates (policies/)
+├── demo_videos/         # Narrated YouTube walkthrough gallery & thumbnails
 ├── docs/                # Architecture, Policies, Auth & API guides
 └── tests/               # Unit & integration test suites
 ```
 
 ---
 
-## Documentation & Examples
+## Documentation, Demos & Examples
 
+* [**Video Walkthrough Gallery (`demo_videos/README.md`)**](demo_videos/README.md) — Complete 9-video narrated series on [YouTube (`@Anonix-j4n`)](https://www.youtube.com/@Anonix-j4n): [01 PyPI CLI & TLS](https://www.youtube.com/watch?v=BzK4UoICm2g) · [02 Docker Compose](https://www.youtube.com/watch?v=GpuMzsLSYM0) · [03 Caddy HTTPS](https://www.youtube.com/watch?v=SRW-lEY69Z0) · [04 Enterprise BYOD](https://www.youtube.com/watch?v=B3vOMsma-RI) · [05 Split Plane](https://www.youtube.com/watch?v=1uUSK5MJvoU) · [06 Auth & Reverse Proxy](https://www.youtube.com/watch?v=FncsoAZ-56Q) · [07 Admin Console & Multi-Tenant](https://www.youtube.com/watch?v=5lxBNkH1jqk) · [08 Core `anonix` Techniques & Formats](https://www.youtube.com/watch?v=W1f_0BPLolQ) · [09 Core `anonix` Scopes, `k`-Anonymity & Plugins](https://www.youtube.com/watch?v=uTFL2aluqsY)
 * [**Complete Setup & Operations Guide (`SETUP.md`)**](SETUP.md) — Step-by-step zero-to-production guide for Bundled Docker, Enterprise BYOD, PyPI CLI, TLS, Multi-Tenant, and Troubleshooting
 * [**Architecture & Security Model**](docs/architecture.md) — Request lifecycle, 3 security planes, RBAC, SSRF guard, and fail-closed guarantees
 * [**Policy Authoring & `anonix` Reference**](docs/policies.md) — `MaskingPolicy` schema, JSONPath/XPath selectors, all 10 built-in techniques, roles, and versioning
